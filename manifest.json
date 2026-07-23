@@ -1,0 +1,16 @@
+{
+  "name": "Fastarc — Your Fasting Window, One Ring",
+  "short_name": "Fastarc",
+  "description": "A one-ring intermittent fasting timer. Pick a window, tap start, watch the ring close. See what stage your fast is likely in, hour by hour.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0E1512",
+  "theme_color": "#0E1512",
+  "categories": ["health", "fitness", "lifestyle"],
+  "icons": [
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

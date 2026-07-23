@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0E1512">
+<title>Fastarc — Your fasting window, one ring.</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0E1512;--p1:#151E19;--p2:#1B261F;--line:#293630;--ink:#EFF5F1;--mut:#8FA398;--dim:#586A61;--acc:#34B36B;--warn:#E8A33D}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{background:var(--bg);color:var(--ink);font-family:'Space Grotesk',system-ui,sans-serif;min-height:100vh;min-height:100dvh}
+.wrap{max-width:440px;margin:0 auto;padding:24px 20px 44px}
+.mono{font-family:'Space Mono',monospace;font-variant-numeric:tabular-nums}
+.eyebrow{font-family:'Space Mono',monospace;font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--dim)}
+h1{font-size:27px;font-weight:700;letter-spacing:-.02em;line-height:1.08}
+.card{background:var(--p1);border:1px solid var(--line);border-radius:14px;padding:18px}
+.btn{display:block;width:100%;padding:14px;border:none;border-radius:10px;font-family:'Space Grotesk',sans-serif;font-size:15px;font-weight:700;cursor:pointer}
+.btn:active{transform:scale(.98)}
+.btn-acc{background:var(--acc);color:#0A120D}
+.btn-stop{background:#C24A4A;color:#FBEDED}
+.btn-ghost{background:var(--p2);color:var(--ink);border:1px solid var(--line);font-weight:500;font-size:13px;padding:11px}
+.hidden{display:none!important}
+.ring-wrap{position:relative;width:236px;height:236px;margin:18px auto 6px}
+.ring-wrap svg{transform:rotate(-90deg)}
+.ring-mid{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.ring-time{font-family:'Space Mono',monospace;font-size:29px;font-weight:700;letter-spacing:-.01em}
+.ring-goal{font-size:11px;color:var(--mut);margin-top:3px}
+.presets{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-top:14px}
+.preset{padding:11px 4px;border-radius:10px;border:1.5px solid var(--line);background:var(--p2);color:var(--ink);font-family:'Space Mono',monospace;font-size:12.5px;font-weight:700;text-align:center;cursor:pointer}
+.preset.sel{border-color:var(--acc);background:linear-gradient(135deg,var(--acc)24,var(--acc)08);color:var(--acc)}
+.preset .lk{display:block;font-size:8.5px;color:var(--dim);font-weight:400;margin-top:2px}
+.preset.sel .lk{color:var(--acc);opacity:.75}
+.stage-row{display:flex;justify-content:space-between;align-items:center;padding:11px 0;border-bottom:1px solid var(--line)}
+.stage-row:last-child{border:none}
+.stage-name{font-size:13.5px;font-weight:700}
+.stage-t{font-family:'Space Mono',monospace;font-size:10.5px;color:var(--dim)}
+.stage-desc{font-size:11.5px;color:var(--mut);margin-top:2px}
+.stage-row.active .stage-name{color:var(--acc)}
+.stage-row.active{opacity:1}
+.stage-row.done{opacity:.4}
+.stage-row.upcoming{opacity:.55}
+.hist{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line);font-size:13px}
+.hist:last-child{border:none}
+.toast{position:fixed;bottom:26px;left:50%;transform:translateX(-50%);background:var(--p2);border:1px solid var(--acc);color:var(--acc);padding:10px 20px;border-radius:10px;font-family:'Space Mono',monospace;font-size:12px;z-index:200;text-align:center;max-width:88%}
+.lockrow{display:flex;align-items:center;gap:6px;color:var(--dim);font-size:11px}
+.streak{display:flex;gap:16px;margin-top:12px}
+.streak div{flex:1;text-align:center}
+.streak b{display:block;font-size:20px;font-family:'Space Mono',monospace;color:var(--acc)}
+.streak span{font-size:9.5px;color:var(--dim);letter-spacing:.06em;text-transform:uppercase}
+</style>
+<link rel="manifest" href="manifest.json">
+<script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js")</script>
+</head>
+<body>
+<div class="wrap">
+
+<div class="eyebrow">FASTARC</div>
+<h1 style="margin:8px 0 6px">Your fasting window,<br><span style="color:var(--acc)">one ring.</span></h1>
+<p style="color:var(--mut);font-size:13.5px;line-height:1.55;margin-bottom:16px" id="tagline">Pick a window, tap start, watch the ring close. No logging meals, no calorie math — just the clock that matters.</p>
+
+<div class="card" style="text-align:center">
+  <div class="ring-wrap">
+    <svg width="236" height="236" viewBox="0 0 236 236">
+      <circle cx="118" cy="118" r="102" fill="none" stroke="var(--p2)" stroke-width="14"/>
+      <circle id="ring" cx="118" cy="118" r="102" fill="none" stroke="var(--acc)" stroke-width="14" stroke-linecap="round" stroke-dasharray="640.9" stroke-dashoffset="640.9"/>
+    </svg>
+    <div class="ring-mid">
+      <div class="ring-time mono" id="elapsed">00:00:00</div>
+      <div class="ring-goal" id="goalLabel">Not fasting</div>
+    </div>
+  </div>
+  <div id="presetsWrap">
+    <div class="presets" id="presets"></div>
+  </div>
+  <div style="height:14px"></div>
+  <button class="btn btn-acc" id="mainBtn" onclick="toggleFast()">Start fast</button>
+</div>
+
+<div style="height:12px"></div>
+
+<div class="card" id="stagesCard">
+  <div class="eyebrow" style="color:var(--dim);margin-bottom:8px">WHAT'S HAPPENING</div>
+  <div id="stages"></div>
+</div>
+
+<div style="height:12px"></div>
+
+<div class="card">
+  <div class="eyebrow" style="color:var(--dim);margin-bottom:2px">STREAK</div>
+  <div class="streak">
+    <div><b id="s-current">0</b><span>Day streak</span></div>
+    <div><b id="s-count">0</b><span>Fasts logged</span></div>
+    <div><b id="s-avg">0h</b><span>Avg length</span></div>
+  </div>
+</div>
+
+<div style="height:12px"></div>
+
+<div class="card">
+  <div class="eyebrow" style="color:var(--dim);margin-bottom:2px">HISTORY</div>
+  <div id="history"></div>
+  <div id="nohist" style="color:var(--mut);font-size:13px;padding:10px 0">No completed fasts yet. Your first one shows up here.</div>
+</div>
+
+<p style="color:var(--dim);font-size:10.5px;line-height:1.6;margin-top:16px;text-align:center">Fastarc gives general educational estimates based on commonly cited fasting research — it is not medical advice. Talk to a doctor before extended or medically-relevant fasting.</p>
+
+</div>
+<script>
+const store={m:{},get(k,d){try{const v=localStorage.getItem('fa_'+k);return v!==null?JSON.parse(v):d}catch(e){return k in this.m?this.m[k]:d}},set(k,v){try{localStorage.setItem('fa_'+k,JSON.stringify(v))}catch(e){this.m[k]=v}}};
+
+const PRESETS=[
+  {h:16,label:'16:8',lk:'Classic',free:true},
+  {h:18,label:'18:6',lk:'Extended',free:false},
+  {h:20,label:'20:4',lk:'Warrior',free:false},
+  {h:23,label:'OMAD',lk:'1 meal/day',free:false}
+];
+const STAGES=[
+  {from:0,to:4,name:'Fed state',desc:"Digesting your last meal. Blood sugar and insulin still elevated."},
+  {from:4,to:12,name:'Early fasting',desc:'Blood sugar drops, the body starts leaning on stored glycogen.'},
+  {from:12,to:16,name:'Fat burning',desc:'Glycogen runs low — fat burning ramps up to fill the gap.'},
+  {from:16,to:18,name:'Ketosis begins',desc:'Body starts shifting toward ketone production for fuel.'},
+  {from:18,to:24,name:'Autophagy rising',desc:'Cellular cleanup activity is reported to increase from here.'},
+  {from:24,to:999,name:'Deep fast',desc:"Extended fast territory. Hydrate, and listen to your body."}
+];
+
+let state=store.get('state',{startedAt:null,planH:16});
+let hist=store.get('hist',[]);
+let selPlan=state.startedAt?state.planH:16;
+let timer=null;
+
+function save(){store.set('state',state);store.set('hist',hist)}
+function fmt(ms){const s=Math.max(0,Math.floor(ms/1000));const h=String(Math.floor(s/3600)).padStart(2,'0');const m=String(Math.floor((s%3600)/60)).padStart(2,'0');const sec=String(s%60).padStart(2,'0');return h+':'+m+':'+sec}
+function hoursDec(ms){return ms/3600000}
+
+function renderPresets(){
+  document.getElementById('presets').innerHTML=PRESETS.map(p=>{
+    const locked=!p.free&&!(typeof Billing!=='undefined'&&Billing.isPro());
+    return `<button class="preset ${selPlan===p.h?'sel':''}" onclick="pickPlan(${p.h},${locked})">${p.label}<span class="lk">${locked?'🔒 Pro':p.lk}</span></button>`;
+  }).join('');
+}
+function pickPlan(h,locked){
+  if(state.startedAt)return; // can't switch mid-fast
+  if(locked){if(typeof Billing!=='undefined')Billing.openPaywall('preset_lock');return}
+  selPlan=h;renderPresets();
+}
+function toggleFast(){
+  if(!state.startedAt){
+    state={startedAt:Date.now(),planH:selPlan};
+    save();tick();
+    document.getElementById('mainBtn').textContent='End fast';
+    document.getElementById('mainBtn').className='btn btn-stop';
+    renderPresets();
+    startTimer();
+  } else {
+    const durMs=Date.now()-state.startedAt;
+    hist.unshift({start:state.startedAt,end:Date.now(),durationMs:durMs,goalH:state.planH});
+    hist=hist.slice(0,200);
+    const wasGoalMet=hoursDec(durMs)>=state.planH;
+    state={startedAt:null,planH:state.planH};
+    save();stopTimer();
+    document.getElementById('mainBtn').textContent='Start fast';
+    document.getElementById('mainBtn').className='btn btn-acc';
+    renderPresets();renderHistory();renderStreak();renderRing();
+    if(wasGoalMet){toast('🔥 Fast complete — '+fmt(durMs).slice(0,5)+' logged');if(typeof GK!=='undefined')GK.win()}
+    else toast('Fast ended — '+fmt(durMs).slice(0,5)+' logged');
+  }
+}
+function renderRing(){
+  const CIRC=640.9;
+  if(!state.startedAt){
+    document.getElementById('ring').style.strokeDashoffset=CIRC;
+    document.getElementById('elapsed').textContent='00:00:00';
+    document.getElementById('goalLabel').textContent='Not fasting';
+    return;
+  }
+  const elapsedMs=Date.now()-state.startedAt;
+  const goalMs=state.planH*3600000;
+  const pct=Math.min(1,elapsedMs/goalMs);
+  document.getElementById('ring').style.strokeDashoffset=String(CIRC*(1-pct));
+  document.getElementById('elapsed').textContent=fmt(elapsedMs);
+  const remain=goalMs-elapsedMs;
+  document.getElementById('goalLabel').textContent=remain>0?(fmt(remain).slice(0,5)+' to go'):'Goal reached — going strong';
+  renderStages(hoursDec(elapsedMs));
+}
+function renderStages(curH){
+  document.getElementById('stages').innerHTML=STAGES.map(s=>{
+    const cls=curH>=s.to?'done':(curH>=s.from?'active':'upcoming');
+    return `<div class="stage-row ${cls}"><div><div class="stage-name">${s.name}</div><div class="stage-desc">${s.desc}</div></div><div class="stage-t">${s.from}H+</div></div>`;
+  }).join('');
+}
+function renderHistory(){
+  document.getElementById('nohist').classList.toggle('hidden',hist.length>0);
+  const rows=(typeof Billing!=='undefined'&&Billing.isPro())?hist:hist.slice(0,5);
+  document.getElementById('history').innerHTML=rows.map(h=>
+    `<div class="hist"><span class="mono">${fmt(h.durationMs).slice(0,5)}</span><span style="color:var(--mut)">${new Date(h.start).toLocaleDateString(undefined,{month:'short',day:'numeric'})}</span></div>`).join('')
+    +((!(typeof Billing!=='undefined'&&Billing.isPro())&&hist.length>5)?`<div class="lockrow" style="padding-top:8px;cursor:pointer" onclick="Billing.openPaywall('history_lock')">🔒 ${hist.length-5} more fasts — unlock full history</div>`:'');
+}
+function renderStreak(){
+  document.getElementById('s-count').textContent=hist.length;
+  if(hist.length){
+    const totalH=hist.reduce((a,h)=>a+hoursDec(h.durationMs),0);
+    document.getElementById('s-avg').textContent=(totalH/hist.length).toFixed(1)+'h';
+  } else document.getElementById('s-avg').textContent='0h';
+  // streak = consecutive days (going back from today) with >=1 fast that met its goal
+  let streak=0;
+  const days=new Set(hist.filter(h=>hoursDec(h.durationMs)>=h.goalH*0.9).map(h=>new Date(h.start).toDateString()));
+  let cursor=new Date();
+  while(days.has(cursor.toDateString())){streak++;cursor.setDate(cursor.getDate()-1)}
+  document.getElementById('s-current').textContent=streak;
+}
+function startTimer(){if(timer)return;timer=setInterval(renderRing,1000)}
+function stopTimer(){if(timer){clearInterval(timer);timer=null}}
+function toast(msg){const t=document.createElement('div');t.className='toast';t.textContent=msg;document.body.appendChild(t);setTimeout(()=>t.remove(),2600)}
+
+function boot(){
+  renderPresets();
+  if(state.startedAt){
+    document.getElementById('mainBtn').textContent='End fast';
+    document.getElementById('mainBtn').className='btn btn-stop';
+    startTimer();
+  }
+  renderRing();renderHistory();renderStreak();
+}
+boot();
+</script>
+<script src="billing.js"></script>
+<script>
+const GK_CONFIG={app:'Fastarc',pkg:'com.tigerbrandsglobal.eatwindow',accent:'#34B36B',bg:'#0E1512',ink:'#EFF5F1',
+  onboard:[{h:'One ring. One number.',p:'Pick a fasting window, tap start, and watch the ring close. No meal logging, no calorie math.'},{h:'See what\'s happening, hour by hour',p:'Fastarc shows the commonly-cited stage your body is likely in — fat burning, ketosis, autophagy — as the clock runs.'}],askAfterWins:1};
+const GK={
+  s:{get(k,d){try{const v=localStorage.getItem('gk_'+GK_CONFIG.app+'_'+k);return v!==null?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('gk_'+GK_CONFIG.app+'_'+k,JSON.stringify(v))}catch(e){}}},
+  css(){const c=GK_CONFIG;const st=document.createElement('style');
+    st.textContent=`.gk-ov{position:fixed;inset:0;background:${c.bg}F2;z-index:900;display:flex;align-items:center;justify-content:center;padding:26px;backdrop-filter:blur(4px)}
+.gk-card{background:${c.bg};border:1px solid ${c.accent}66;border-radius:16px;padding:26px 22px;max-width:360px;width:100%;color:${c.ink};font-family:system-ui,sans-serif;box-shadow:0 20px 60px -20px rgba(0,0,0,.45)}
+.gk-h{font-size:21px;font-weight:700;margin-bottom:8px;line-height:1.15}
+.gk-p{font-size:14px;line-height:1.6;opacity:.75;margin-bottom:18px}
+.gk-btn{display:block;width:100%;padding:14px;border:none;border-radius:10px;background:${c.accent};color:${c.bg};font-size:15px;font-weight:700;cursor:pointer;font-family:system-ui,sans-serif}
+.gk-ghost{background:transparent;color:${c.ink};opacity:.55;border:none;width:100%;padding:12px;font-size:13px;cursor:pointer;font-family:system-ui,sans-serif}
+.gk-dots{display:flex;gap:6px;justify-content:center;margin-bottom:16px}
+.gk-dot{width:7px;height:7px;border-radius:50%;background:${c.ink};opacity:.25}
+.gk-dot.on{background:${c.accent};opacity:1}
+.gk-foot{text-align:center;padding:22px 0 6px;font-family:monospace;font-size:10.5px;letter-spacing:.08em}
+.gk-foot a{color:${c.accent};text-decoration:none;opacity:.85}`;
+    document.head.appendChild(st)},
+  onboard(){if(GK.s.get('onboarded',false))return;
+    let i=0;const ov=document.createElement('div');ov.className='gk-ov';
+    const render=()=>{const step=GK_CONFIG.onboard[i];
+      ov.innerHTML=`<div class="gk-card"><div class="gk-dots">${GK_CONFIG.onboard.map((_,j)=>`<div class="gk-dot ${j===i?'on':''}"></div>`).join('')}</div><div class="gk-h">${step.h}</div><div class="gk-p">${step.p}</div><button class="gk-btn" id="gk-next">${i<GK_CONFIG.onboard.length-1?'Next':"Let's go"}</button></div>`;
+      ov.querySelector('#gk-next').onclick=()=>{i++;if(i>=GK_CONFIG.onboard.length){GK.s.set('onboarded',true);ov.remove()}else render()}};
+    render();document.body.appendChild(ov)},
+  win(){const wins=GK.s.get('wins',0)+1;GK.s.set('wins',wins);
+    const state=GK.s.get('review','pending');
+    if(state==='done'||state==='never')return;
+    const threshold=state==='later'?GK.s.get('nextAsk',999):GK_CONFIG.askAfterWins;
+    if(wins>=threshold)setTimeout(()=>GK.gate(wins),900)},
+  gate(wins){const ov=document.createElement('div');ov.className='gk-ov';
+    ov.innerHTML=`<div class="gk-card"><div class="gk-h">Is ${GK_CONFIG.app} actually helping you?</div><div class="gk-p">Honest answer — it decides what I build next.</div><button class="gk-btn" id="gk-yes">Yes, it's working</button><button class="gk-ghost" id="gk-no">Not really</button></div>`;
+    document.body.appendChild(ov);
+    ov.querySelector('#gk-yes').onclick=()=>{
+      ov.querySelector('.gk-card').innerHTML=`<div class="gk-h">That's the goal 🤝</div><div class="gk-p">A 30-second review is what keeps a free, no-ads app alive on the Play Store. Would you leave one?</div><button class="gk-btn" id="gk-rate">Leave a review</button><button class="gk-ghost" id="gk-later">Maybe later</button>`;
+      ov.querySelector('#gk-rate').onclick=()=>{GK.s.set('review','done');window.open('market://details?id='+GK_CONFIG.pkg);ov.remove()};
+      ov.querySelector('#gk-later').onclick=()=>{const again=GK.s.get('review','pending')==='later';GK.s.set('review',again?'never':'later');GK.s.set('nextAsk',wins+10);ov.remove()}};
+    ov.querySelector('#gk-no').onclick=()=>{GK.s.set('review','never');
+      ov.querySelector('.gk-card').innerHTML=`<div class="gk-h">Tell me what's wrong.</div><div class="gk-p">I read every email and ship fixes fast. What's not working for you?</div><button class="gk-btn" id="gk-mail">Email the developer</button><button class="gk-ghost" id="gk-skip">Skip</button>`;
+      ov.querySelector('#gk-mail').onclick=()=>{GK.feedback('Something is not working for me');ov.remove()};
+      ov.querySelector('#gk-skip').onclick=()=>ov.remove()}},
+  feedback(subject){location.href='mailto:support@tigerbrandsglobal.com?subject='+encodeURIComponent('['+GK_CONFIG.app+'] '+(subject||'Feedback'))+'&body='+encodeURIComponent('App: '+GK_CONFIG.app+'\n\n')},
+  footer(){const f=document.createElement('div');f.className='gk-foot';
+    f.innerHTML=`<a href="#" onclick="GK.feedback();return false">FEEDBACK & IDEAS → SUPPORT@TIGERBRANDSGLOBAL.COM</a>`;
+    (document.querySelector('.wrap')||document.body).appendChild(f)},
+  offer(){},
+  init(){GK.css();GK.footer();GK.onboard()}
+};
+GK.init();
+</script>
+</body>
+</html>
